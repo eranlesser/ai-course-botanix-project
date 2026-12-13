@@ -1,5 +1,5 @@
 /**
- * @typedef {{ provider: "chatgpt" } | {
+ * @typedef {{ provider: "chatgpt" } | { provider: "anthropic", model: string } | {
  *   provider: "gemini", model: string, apiKey: string, contextWindow: number
  * } | {
  *   provider: "azure", baseURL: string, deployment: string, apiKey: string,
@@ -8,12 +8,19 @@
  */
 
 export const DEFAULT_GEMINI_MODEL = "gemini-flash-latest";
+export const DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-5-5";
 const GEMINI_CONTEXT_WINDOW = 1_048_576;
 
 /** @param {NodeJS.ProcessEnv} [environment] @returns {ModelConfig} */
 export function readModelConfig(environment = process.env) {
   const provider = environment.PROJECT_PROVIDER?.trim() || "chatgpt";
   if (provider === "chatgpt") return { provider };
+  if (provider === "anthropic") {
+    return {
+      provider,
+      model: environment.ANTHROPIC_MODEL?.trim() || DEFAULT_ANTHROPIC_MODEL,
+    };
+  }
   if (provider === "gemini") {
     const apiKey = environment.GOOGLE_GENERATIVE_AI_API_KEY?.trim();
     if (!apiKey) {
@@ -29,7 +36,7 @@ export function readModelConfig(environment = process.env) {
     };
   }
   if (provider !== "azure") {
-    throw new Error("Set PROJECT_PROVIDER to chatgpt, azure, or gemini.");
+    throw new Error("Set PROJECT_PROVIDER to chatgpt, anthropic, azure, or gemini.");
   }
 
   const required = [
@@ -124,6 +131,10 @@ export function printModelGuidance(config) {
       "Model: ChatGPT subscription. In Eve, run /login and choose ChatGPT Subscription.",
     );
     console.log("To change provider, rerun npm run init-setup.");
+  } else if (config.provider === "anthropic") {
+    console.log(
+      `Model: Anthropic (${config.model}). In Eve, run /login and choose Anthropic API Key, or set ANTHROPIC_API_KEY.`,
+    );
   } else if (config.provider === "gemini") {
     console.log(
       `Model: Gemini (${config.model}) via Google AI Studio key. Local configuration is complete.`,

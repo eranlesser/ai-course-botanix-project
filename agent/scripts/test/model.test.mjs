@@ -43,7 +43,7 @@ test("Azure reports all missing settings without exposing credentials", () => {
   );
   assert.throws(
     () => readModelConfig({ PROJECT_PROVIDER: "unknown" }),
-    /chatgpt, azure, or gemini/,
+    /chatgpt, anthropic, azure, or gemini/,
   );
   assert.throws(
     () => readModelConfig({ ...azureEnvironment, AZURE_OPENAI_API: "unknown" }),
@@ -341,4 +341,14 @@ test("Gemini check sends one tool-calling request and hides the key on failure",
     },
   );
   assert.equal(calls, 1);
+});
+
+test("anthropic provider uses Eve login with an optional model override", () => {
+  const config = readModelConfig({ PROJECT_PROVIDER: "anthropic" });
+  assert.deepEqual(config, { provider: "anthropic", model: "claude-sonnet-5-5" });
+  assert.equal(
+    readModelConfig({ PROJECT_PROVIDER: "anthropic", ANTHROPIC_MODEL: " claude-opus-5-5 " }).model,
+    "claude-opus-5-5",
+  );
+  assert.ok(createModelSelection(config).model);
 });

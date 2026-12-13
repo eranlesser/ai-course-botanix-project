@@ -2,9 +2,9 @@ import { generateText, jsonSchema, ToolChoiceViolationError } from "ai";
 import { createModelSelection } from "../model.mjs";
 
 export async function checkModelAccess(config) {
-  if (config.provider === "chatgpt") {
+  if (config.provider === "chatgpt" || config.provider === "anthropic") {
     throw new Error(
-      "--check-model checks Azure OpenAI or Gemini. For ChatGPT, sign in with /login in Eve and send a message.",
+      "--check-model checks Azure OpenAI or Gemini. For ChatGPT or Anthropic, sign in with /login in Eve and send a message.",
     );
   }
   const name = config.provider === "gemini" ? "Gemini" : "Azure";

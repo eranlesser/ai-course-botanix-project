@@ -1,5 +1,6 @@
 import { createAzure } from "@ai-sdk/azure";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { anthropic } from "eve/models/anthropic";
 import { chatgpt } from "eve/models/openai";
 
 /** @param {import("./model-config.mjs").ModelConfig} config */
@@ -9,6 +10,9 @@ export function createModelSelection(config) {
       model: chatgpt("gpt-6-luna-fast"),
       reasoning: /** @type {"high"} */ ("high"),
     };
+  }
+  if (config.provider === "anthropic") {
+    return { model: anthropic(config.model) };
   }
   if (config.provider === "gemini") {
     const google = createGoogleGenerativeAI({ apiKey: config.apiKey });

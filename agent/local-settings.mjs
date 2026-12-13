@@ -13,6 +13,7 @@ export const managedKeys = [
   "AZURE_API_KEY",
   "GOOGLE_GENERATIVE_AI_API_KEY",
   "GEMINI_MODEL",
+  "ANTHROPIC_MODEL",
 ];
 const envFiles = [
   ".env",
