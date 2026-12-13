@@ -8,7 +8,7 @@ import { createPrompt } from "./setup-prompt.mjs";
 export async function verifySetupModel(config, {
   root = settingsRoot, environment = process.env, check, ask, log = console.log,
 } = {}) {
-  if (config.provider === "chatgpt") return config;
+  if (config.provider === "chatgpt" || config.provider === "anthropic") return config;
   check ??= (await import("./model-check.mjs")).checkModelAccess;
   if (config.provider === "gemini") {
     log("Checking Gemini key, model access, and tool calling (one model request)...");

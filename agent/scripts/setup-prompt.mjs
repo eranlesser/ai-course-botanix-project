@@ -30,9 +30,9 @@ export async function configureSetup({
     const current = effective.PROJECT_PROVIDER || "chatgpt";
     const provider = await choose(
       ask,
-      "Provider (chatgpt / azure / gemini)",
+      "Provider (chatgpt / anthropic / azure / gemini)",
       current,
-      ["chatgpt", "azure", "gemini"],
+      ["chatgpt", "anthropic", "azure", "gemini"],
     );
     const settings = { PROJECT_PROVIDER: provider };
     if (provider === "gemini") {
