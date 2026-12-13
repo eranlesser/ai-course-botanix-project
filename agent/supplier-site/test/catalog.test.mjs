@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import lookupSupplierOffers from "../../agents/botanix/tools/lookup_supplier_offers.ts";
 import { loadCatalog } from "../catalog.mjs";
+import { renderPage } from "../pages.mjs";
 import { createSupplierServer } from "../server.mjs";
 
 test("the supplier catalog has stable, independently priced offers", async () => {
@@ -135,6 +137,76 @@ test("origin and form filters preserve stock-limited sourcing options", async ()
     if (!french.some((offer) => offer.form === form))
       assert.match(page.body, /No matching offers/);
   }
+});
+
+test("supplier lookup filters orders and normalizes price and stock", async (t) => {
+  const catalog = await loadCatalog();
+  const plant = catalog.plants.find(({ id }) => id === "centella");
+  const original = catalog.offers.find((offer) => offer.plant === plant);
+  const gramsListing = {
+    ...original,
+    cents: 201,
+    stockGrams: 250,
+    supplier: { ...original.supplier, quoteGrams: 200 },
+  };
+  catalog.offers = catalog.offers.map((offer) => offer === original ? gramsListing : offer);
+  const fetchCatalog = t.mock.method(globalThis, "fetch", async (url) => {
+    assert.equal(url.origin, "http://127.0.0.1:4173");
+    const { html, status } = renderPage(url.pathname, url.searchParams, catalog);
+    return new Response(html, { status });
+  });
+
+  const order = {
+    flower: plant.botanical,
+    form: gramsListing.form.toUpperCase(),
+    origin: gramsListing.origin.toLowerCase(),
+    quantityKg: 20,
+  };
+  const result = await lookupSupplierOffers.execute(
+    lookupSupplierOffers.inputSchema.parse({ order }),
+  );
+  const matchingOffers = catalog.offers.filter((offer) =>
+    offer.plant === plant &&
+    offer.form === gramsListing.form &&
+    offer.origin === gramsListing.origin,
+  );
+  assert.deepEqual(result, {
+    order,
+    products: [{
+      flower: plant.name,
+      botanicalName: plant.botanical,
+      totalKgInStock: matchingOffers.reduce((sum, offer) => sum + offer.stockGrams, 0) / 1000,
+      offers: matchingOffers.map((offer) => ({
+        supplier: offer.supplier.name,
+        form: offer.form.toLowerCase(),
+        origin: offer.origin,
+        pricePer100g: Math.round(offer.cents * 100 / offer.supplier.quoteGrams) / 100,
+        stockKg: offer.stockGrams / 1000,
+      })),
+    }],
+  });
+  assert.equal(result.products[0].offers[0].pricePer100g, 1.01);
+  assert.equal(fetchCatalog.mock.callCount(), 2);
+
+  const broadSearch = lookupSupplierOffers.inputSchema.parse({
+    order: { flower: "a", origin: " croatia ", form: " DRY " },
+  });
+  const filtered = await lookupSupplierOffers.execute(broadSearch);
+  assert.deepEqual(filtered.products.map(({ flower }) => flower), ["German chamomile"]);
+  assert.deepEqual(
+    filtered.products[0].offers.map(({ origin, form }) => ({ origin, form })),
+    [{ origin: "Croatia", form: "dry" }],
+  );
+  const unmatchedOrder = { flower: "chamomile", origin: "Germany", form: "dry" };
+  assert.deepEqual(
+    await lookupSupplierOffers.execute({ order: unmatchedOrder }),
+    { order: unmatchedOrder, products: [] },
+  );
+
+  assert.deepEqual(
+    await lookupSupplierOffers.execute({ order: { flower: "rose" } }),
+    { order: { flower: "rose" }, products: [] },
+  );
 });
 
 function request(server, url, method = "GET") {
