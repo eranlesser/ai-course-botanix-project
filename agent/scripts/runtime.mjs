@@ -11,6 +11,11 @@ export const browserCli = resolve(
   "node_modules/agent-browser/bin/agent-browser.js",
 );
 export const setupCommand = "npm run init-setup";
+
+export function tokenLogPath() {
+  return resolve(agentRoot, process.env.BOTANIX_TOKEN_LOG || ".eve/tokens.jsonl");
+}
+
 export const packageJson = JSON.parse(
   await readFile(resolve(agentRoot, "package.json"), "utf8"),
 );

@@ -9,6 +9,7 @@ import {
   checkLoginPrerequisites,
   checkRuntime,
   reportFailure,
+  tokenLogPath,
 } from "./runtime.mjs";
 import { checkBrowser } from "./browser-check.mjs";
 import { loadLocalEnvironment } from "../local-settings.mjs";
@@ -38,6 +39,7 @@ await reportFailure(async () => {
   process.env.PROJECT_PROVIDER = modelConfig.provider;
   await checkLoginPrerequisites(modelConfig.provider);
   const browserEnvironment = await checkBrowser();
+  browserEnvironment.BOTANIX_TOKEN_LOG = tokenLogPath();
   printModelGuidance(modelConfig);
 
   try {
@@ -54,6 +56,7 @@ await reportFailure(async () => {
     }
 
     console.log(`Supplier site ready at ${siteUrl}`);
+    console.log("Run npm run tokens -- --watch in another terminal for live token usage.");
     await openSite();
 
     eveProcess = spawn(

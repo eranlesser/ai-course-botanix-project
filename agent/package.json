@@ -8,6 +8,8 @@
     "doctor": "node scripts/doctor.mjs",
     "build": "cd agents/botanix && eve build",
     "dev": "node scripts/dev.mjs",
+    "eval": "node scripts/eval.mjs",
+    "tokens": "node scripts/tokens.mjs",
     "test": "node --test scripts/test/*.test.mjs supplier-site/test/*.test.mjs",
     "typecheck": "tsc"
   },
