@@ -475,6 +475,40 @@ a:hover .arrow {
   font-size: 1.125rem;
   font-variant-numeric: tabular-nums;
 }
+.listings--cards .offer-list {
+  border: 0;
+  display: grid;
+  gap: 14px;
+}
+.listings--cards .offer-list > li {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid #6d8055;
+  border-radius: 10px;
+}
+.listings--cards :is(.offer-row, .quote-line) {
+  padding-inline: clamp(10px, 2vw, 20px);
+}
+.listings--cards .offer-row:hover {
+  background: var(--tint);
+  border-radius: 6px 9px 0 0;
+}
+.listings--cards .price > span {
+  background: var(--green);
+  border-radius: 6px;
+  color: var(--panel);
+  display: inline-block;
+  font-weight: 650;
+  padding: 2px 8px;
+}
+.listings--cards .offer-row-price > p > span {
+  background: #f5e7be;
+  border-radius: 4px;
+  color: var(--ink);
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 6px;
+}
 
 .quote-terms {
   color: var(--muted);

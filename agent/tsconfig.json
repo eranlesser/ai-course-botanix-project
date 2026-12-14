@@ -6,6 +6,7 @@
     "types": ["node", "eve/workflow-modules"],
     "strict": true,
     "allowJs": true,
+    "allowImportingTsExtensions": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "noEmit": true

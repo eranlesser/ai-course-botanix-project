@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import analyzeSupplierCatalog from "../../agents/botanix/tools/analyze_supplier_catalog.ts";
 import lookupSupplierOffers from "../../agents/botanix/tools/lookup_supplier_offers.ts";
 import { loadCatalog } from "../catalog.mjs";
 import { renderPage } from "../pages.mjs";
@@ -140,6 +144,7 @@ test("origin and form filters preserve stock-limited sourcing options", async ()
 });
 
 test("supplier lookup filters orders and normalizes price and stock", async (t) => {
+  await useTemporarySelectorFile(t);
   const catalog = await loadCatalog();
   const plant = catalog.plants.find(({ id }) => id === "centella");
   const original = catalog.offers.find((offer) => offer.plant === plant);
@@ -186,7 +191,7 @@ test("supplier lookup filters orders and normalizes price and stock", async (t) 
     }],
   });
   assert.equal(result.products[0].offers[0].pricePer100g, 1.01);
-  assert.equal(fetchCatalog.mock.callCount(), 2);
+  assert.equal(fetchCatalog.mock.callCount(), 1 + catalog.plants.length);
 
   const broadSearch = lookupSupplierOffers.inputSchema.parse({
     order: { flower: "a", origin: " croatia ", form: " DRY " },
@@ -208,6 +213,84 @@ test("supplier lookup filters orders and normalizes price and stock", async (t) 
     { order: { flower: "rose" }, products: [] },
   );
 });
+
+test("supplier lookup reuses its selector file and repairs it when the live DOM changes", async (t) => {
+  const file = await useTemporarySelectorFile(t);
+  const catalog = await loadCatalog();
+  const firstOffer = catalog.offers.find(({ plant }) => plant.id === "chamomile");
+  let render = (html) => html;
+  const fetchCatalog = t.mock.method(globalThis, "fetch", async (url) => {
+    const { html, status } = renderPage(url.pathname, url.searchParams, catalog);
+    return new Response(render(html), { status });
+  });
+
+  const { products: [{ offers: [first] }] } = await lookupSupplierOffers.execute({
+    order: { flower: "chamomile" },
+  });
+  const original = await readFile(file, "utf8");
+  assert.equal(JSON.parse(original).version, 1);
+
+  firstOffer.cents += firstOffer.supplier.quoteGrams / 100;
+  firstOffer.stockGrams += 100;
+  const count = fetchCatalog.mock.callCount();
+  const order = { flower: "chamomile" };
+  const current = await lookupSupplierOffers.execute({ order });
+  const currentOffer = current.products[0].offers[0];
+  assert.equal(currentOffer.pricePer100g, first.pricePer100g + 0.01);
+  assert.equal(currentOffer.stockKg, first.stockKg + 0.1);
+  assert.equal(fetchCatalog.mock.callCount() - count, 2);
+  assert.equal(await readFile(file, "utf8"), original);
+
+  render = (html) => html
+    .replaceAll(/<h3>([^<]+)<\/h3>/g, '<div role="heading"><strong>$1</strong></div>')
+    .replaceAll(/<p class="price">([^<]+)<\/p>/g, '<div class="rate"><span>$1</span></div>');
+  assert.deepEqual(await lookupSupplierOffers.execute({ order }), current);
+  const rebuilt = await readFile(file, "utf8");
+  assert.notEqual(rebuilt, original);
+  assert.deepEqual(await analyzeSupplierCatalog.execute({}), {
+    status: "refreshed",
+    selectorFile: file,
+    productsAnalyzed: catalog.plants.length,
+    offersAnalyzed: catalog.offers.length,
+  });
+
+  await writeFile(file, "{invalid");
+  assert.deepEqual(await lookupSupplierOffers.execute({ order }), current);
+  assert.equal(await readFile(file, "utf8"), rebuilt);
+
+  const redesigned = render;
+  render = (html) => redesigned(html).replaceAll(/[\d.]+ (?:g|kg) in stock/g, "Inventory unavailable");
+  await assert.rejects(
+    lookupSupplierOffers.execute({ order }),
+    /Could not refresh the local supplier catalog selectors.*unique stock/,
+  );
+  assert.equal(await readFile(file, "utf8"), rebuilt);
+
+  render = redesigned;
+  catalog.offers = [];
+  await rm(file);
+  assert.deepEqual(await lookupSupplierOffers.execute({ order }), { order, products: [] });
+  assert.deepEqual(await analyzeSupplierCatalog.execute({}), {
+    status: "no_offers",
+    selectorFile: file,
+    productsAnalyzed: catalog.plants.length,
+    offersAnalyzed: 0,
+  });
+  await assert.rejects(readFile(file), { code: "ENOENT" });
+});
+
+async function useTemporarySelectorFile(t) {
+  const folder = await mkdtemp(join(tmpdir(), "botanix-selectors-"));
+  const file = join(folder, "selectors.json");
+  const previous = process.env.BOTANIX_CATALOG_SELECTOR_FILE;
+  process.env.BOTANIX_CATALOG_SELECTOR_FILE = file;
+  t.after(async () => {
+    if (previous === undefined) delete process.env.BOTANIX_CATALOG_SELECTOR_FILE;
+    else process.env.BOTANIX_CATALOG_SELECTOR_FILE = previous;
+    await rm(folder, { recursive: true, force: true });
+  });
+  return file;
+}
 
 function request(server, url, method = "GET") {
   return new Promise((resolve) => {
