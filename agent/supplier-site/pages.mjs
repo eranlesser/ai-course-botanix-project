@@ -44,7 +44,7 @@ const arrow = '<span class="arrow" aria-hidden="true">↗</span>';
 const logo =
   '<span class="brand-mark" aria-hidden="true"></span><span>Field &amp; Petal</span>';
 
-export function renderPage(path, params, { plants, offers }) {
+export function renderPage(path, params, { plants, offers }, changedLayout = false) {
   const page = (title, content, nav = "botanicals", status = 200) => ({
     status,
     html: layout(title, content, nav),
@@ -58,7 +58,7 @@ export function renderPage(path, params, { plants, offers }) {
   const [section, id, ...rest] = path.slice(1).split("/");
   if (rest.length === 0 && section === "botanicals") {
     const plant = plants.find((item) => item.id === id);
-    if (plant) return page(plant.name, plantPage(plant, offers, params));
+    if (plant) return page(plant.name, plantPage(plant, offers, params, changedLayout));
   }
   if (rest.length === 0 && section === "suppliers") {
     const supplier = suppliers.find((item) => item.id === id);
@@ -168,7 +168,7 @@ function plantImage(plant, cssClass, alt, attributes = "") {
   return `<img class="${cssClass} image-${plant.id}" src="/images/${plant.id}.webp" alt="${escapeHtml(alt)}" ${attributes}>`;
 }
 
-function plantPage(plant, offers, params) {
+function plantPage(plant, offers, params, changedLayout) {
   const listings = offers.filter((offer) => offer.plant.id === plant.id);
   const form = params.get("form") || "";
   const origin = params.get("origin") || "";
@@ -186,7 +186,7 @@ function plantPage(plant, offers, params) {
           <p class="botanical-name"><i>${escapeHtml(plant.botanical)}</i></p>
         </div>
       </section>
-      <section class="listings" aria-labelledby="offers-title">
+      <section class="listings${changedLayout ? " listings--cards" : ""}" aria-labelledby="offers-title">
         <div class="section-top">
           <h2 id="offers-title">Supplier offers</h2>
           <p class="muted">USD · sold by weight</p>
@@ -207,7 +207,7 @@ function plantPage(plant, offers, params) {
           <button type="submit">Apply</button>
         </form>
         ${matches.length ? `<p class="quote-terms">Build a quote in 100 g steps. For each supplier, the first 100 g is full price. Each extra 100 g takes another 1% off that supplier’s entire line, up to 5%.</p>` : ""}
-        ${matches.length ? offerList(matches, "supplier") : "<p>No matching offers.</p>"}
+        ${matches.length ? offerList(matches, "supplier", changedLayout) : "<p>No matching offers.</p>"}
         ${
           matches.length
             ? `<div class="quote-total"><span>Quote total</span><output id="quote-total">0 g · $0.00</output></div>
@@ -267,11 +267,13 @@ function supplierPage(supplier, offers) {
     </div>`;
 }
 
-function offerList(offers, label) {
+function offerList(offers, label, changedLayout = false) {
   return `<ul class="offer-list">${offers
     .map((offer) => {
       const { supplier, plant } = offer;
       const title = label === "supplier" ? supplier.name : plant.name;
+      const price = unitPrice(offer);
+      const stock = `${weight(offer.stockGrams)} in stock`;
       return `<li>
       <a href="/offers/${offer.id}" class="offer-row">
         <div>
@@ -279,8 +281,8 @@ function offerList(offers, label) {
           <p class="muted">${offer.form} · ${escapeHtml(offer.origin)}</p>
         </div>
         <div class="offer-row-price">
-          <p class="price">${unitPrice(offer)}</p>
-          <p class="muted">${weight(offer.stockGrams)} in stock</p>
+          ${changedLayout ? `<div class="price"><span>${price}</span></div>` : `<p class="price">${price}</p>`}
+          <p class="muted">${changedLayout ? `<span>${stock}</span>` : stock}</p>
         </div>
         ${arrow}
       </a>

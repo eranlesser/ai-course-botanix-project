@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadCatalog } from "./catalog.mjs";
@@ -7,6 +7,7 @@ import { renderPage } from "./pages.mjs";
 
 const publicDirectory = new URL("./public/", import.meta.url);
 const applicationFile = fileURLToPath(import.meta.url);
+export const layoutRecoveryFlag = new URL("../.eve/supplier-catalog-layout-test", import.meta.url);
 const contentTypes = {
   css: "text/css; charset=utf-8",
   js: "text/javascript; charset=utf-8",
@@ -34,13 +35,21 @@ export async function createSupplierServer() {
         return;
       }
 
-      const page = renderPage(path, url.searchParams, catalog);
+      const changedLayout = await access(layoutRecoveryFlag).then(() => true, (error) => {
+        if (error.code === "ENOENT") return false;
+        throw error;
+      });
+      const page = renderPage(path, url.searchParams, catalog, changedLayout);
       respond(
         response,
         request.method,
         page.status,
         "text/html; charset=utf-8",
         page.html,
+        {
+          "Cache-Control": "no-store",
+          "X-Botanix-Catalog-Layout": changedLayout ? "changed" : "original",
+        },
       );
     } catch (error) {
       if (error.code === "ENOENT") {
@@ -65,11 +74,12 @@ export async function createSupplierServer() {
   });
 }
 
-function respond(response, method, status, type, body) {
+function respond(response, method, status, type, body, headers = {}) {
   response.writeHead(status, {
     "Content-Type": type,
     "Content-Length": Buffer.byteLength(body),
     "X-Content-Type-Options": "nosniff",
+    ...headers,
   });
   response.end(method === "HEAD" ? undefined : body);
 }

@@ -11,12 +11,14 @@
     "eval": "node scripts/eval.mjs",
     "tokens": "node scripts/tokens.mjs",
     "test": "node --test scripts/test/*.test.mjs supplier-site/test/*.test.mjs",
+    "test:layout-recovery": "node supplier-site/layout-recovery.mjs",
     "typecheck": "tsc"
   },
   "dependencies": {
     "@agent-browser/eve": "0.41.0",
     "@ai-sdk/azure": "4.0.114",
     "@ai-sdk/google": "4.0.139",
+    "@mixmark-io/domino": "2.2.0",
     "@puppeteer/browsers": "3.2.6",
     "agent-browser": "0.41.0",
     "ai": "7.0.148",
